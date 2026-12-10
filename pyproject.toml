@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tracklist-sourcer"
+version = "0.1.0"
+description = "Extract a tracklist from a YouTube DJ set and add the tracks to your Bandcamp cart"
+requires-python = ">=3.11"
+dependencies = ["yt-dlp", "httpx", "rich", "playwright"]
+
+[project.scripts]
+tracklist-sourcer = "tracklist_sourcer.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tracklist_sourcer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
