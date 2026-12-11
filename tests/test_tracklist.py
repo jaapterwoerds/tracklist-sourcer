@@ -105,3 +105,29 @@ def test_extract_prefers_richest_source():
     result = extract_tracklist(info)
     assert result.source == "comment by @fan"
     assert [t.artist for t in result.tracks] == ["A", "B", "C"]
+
+
+def test_numbered_list_past_nine():
+    text = (
+        "Full Tracklist. (just for you).....x\n\n"
+        "08 Ben Sims vs. Stephen Brown - Fuego (Ben Sims Remix)\n"
+        "09 Psyk - Distane\n"
+        "10 Urban Peace - Get Up (Clap Your Hands)\n"
+        "11 Tuff City Kids - SFS\n"
+        "12 (1:18:00) \xa0Manic Brothers - Black Bay\n"
+        "13 Donna Summer - I Feel Love (Sterac Instrumental Dub)\n"
+        "14 (1:30:30) Gregor Tresher - About A Good Place\n"
+    )
+    tracks = parse_tracklist(text)
+    assert [t.artist for t in tracks] == [
+        "Ben Sims vs. Stephen Brown", "Psyk", "Urban Peace", "Tuff City Kids",
+        "Manic Brothers", "Donna Summer", "Gregor Tresher",
+    ]
+    assert tracks[4].timestamp == "1:18:00"
+
+
+def test_bare_number_outside_sequence_is_kept():
+    text = "01 Bicep - Glue\n808 State - Pacific\n02 Four Tet - Baby\n"
+    assert [t.artist for t in parse_tracklist(text)] == ["Bicep", "Four Tet"]
+    text = "Tracklist:\n808 State - Pacific\n909 Dreams - Acid\n"
+    assert [t.artist for t in parse_tracklist(text)][0] == "808 State"

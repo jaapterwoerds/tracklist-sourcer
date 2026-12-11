@@ -12,6 +12,8 @@ LEADING_TIMESTAMP = re.compile(rf"^\s*[\[(]?(?P<ts>{TIMESTAMP})[\])]?\s*[-–—
 TRAILING_TIMESTAMP = re.compile(rf"\s*[\[(]?(?P<ts>{TIMESTAMP})[\])]?\s*$")
 # "1.", "01)", "#3", "12 -", "01 " (zero padded only, so "808 State" is left alone)
 LEADING_NUMBER = re.compile(r"^\s*(?:#?\d{1,3}\s*(?:[.)]|[-–—]\s)|0\d\s)\s*")
+# Any leading track number, to follow a numbered list past "09" ("10 Artist - Title").
+SEQ_NUMBER = re.compile(r"^\s*#?(?P<n>\d{1,3})(?!\d)")
 # Separators between artist and title. Spaces are required so "Jay-Z" is not split.
 ARTIST_TITLE_SEP = re.compile(r"\s+[-–—]\s+|\s+[-–—](?=\S)|(?<=\S)[-–—]\s+")
 UNKNOWN = re.compile(r"^\s*(?:id|\?+|unknown)\s*$", re.IGNORECASE)
@@ -92,6 +94,28 @@ def parse_line(line: str, *, require_marker: bool = True) -> Track | None:
     return Track(artist=artist, title=title, timestamp=timestamp)
 
 
+def _mark_numbered_sequence(lines: list[str]) -> list[str]:
+    """Rewrite bare numbers that continue a numbered list into explicit markers.
+
+    "01 A - B" … "09 C - D" are recognised as numbered, but "10 E - F" is not, since a
+    bare number could be part of a name ("808 State"). When it is exactly one more
+    than the previous line's number it's a track number, so turn it into "10. E - F".
+    """
+    out: list[str] = []
+    prev: int | None = None
+    for line in lines:
+        m = None if LEADING_TIMESTAMP.match(line) else SEQ_NUMBER.match(line)
+        n = int(m["n"]) if m else None
+        if m and prev is not None and n == prev + 1 and not LEADING_NUMBER.match(line):
+            line = f"{n}. {line[m.end():].strip()}"
+        if m and (prev is not None and n == prev + 1 or LEADING_NUMBER.match(line)):
+            prev = n
+        else:
+            prev = None
+        out.append(line)
+    return out
+
+
 def _accepted_lines(lines: list[str]) -> list[Track | None]:
     """Decide which lines are tracks.
 
@@ -143,7 +167,7 @@ def parse_tracklist(text: str, *, require_marker: bool = True) -> list[Track]:
     With ``require_marker=False`` every 'Artist - Title' line counts (for text files
     that contain nothing but a tracklist).
     """
-    lines = text.splitlines()
+    lines = _mark_numbered_sequence(text.splitlines())
     if require_marker:
         candidates = _accepted_lines(lines)
     else:

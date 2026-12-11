@@ -19,7 +19,13 @@ class VideoTracklist:
     tracks: list[Track]
 
 
-def fetch_video_info(url: str, *, with_comments: bool = False, max_comments: int = 100) -> dict:
+def fetch_video_info(
+    url: str,
+    *,
+    with_comments: bool = False,
+    max_comments: int = 300,
+    max_replies_per_thread: int = 2,
+) -> dict:
     opts = {
         "quiet": True,
         "no_warnings": True,
@@ -28,9 +34,14 @@ def fetch_video_info(url: str, *, with_comments: bool = False, max_comments: int
     }
     if with_comments:
         opts["getcomments"] = True
-        # top-sorted comments; pinned tracklist comments are usually near the top
+        # Top-sorted comments; tracklists are usually top-level comments, so cap the
+        # replies per thread -- otherwise a few busy threads eat the whole budget.
+        # yt-dlp format: max-comments, max-parents, max-replies, max-replies-per-thread.
         opts["extractor_args"] = {
-            "youtube": {"max_comments": [str(max_comments)], "comment_sort": ["top"]}
+            "youtube": {
+                "max_comments": [str(max_comments), "all", "all", str(max_replies_per_thread)],
+                "comment_sort": ["top"],
+            }
         }
     with YoutubeDL(opts) as ydl:
         return ydl.extract_info(url, download=False)

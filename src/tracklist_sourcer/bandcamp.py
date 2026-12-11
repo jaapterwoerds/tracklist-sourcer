@@ -84,8 +84,11 @@ class BandcampClient:
 
     def find(self, track: Track) -> Match:
         """Search with a couple of query variants and keep the best-scoring results."""
-        queries = [f"{track.artist} {track.title}"] + [
-            f"{normalize(track.artist)} {base_title(t)}" for t in title_variants(track.title)
+        # Verbatim first (keeps apostrophes and remix names, which Bandcamp search
+        # needs), without "[Label - Cat no]" blocks, which make it find nothing.
+        variants = title_variants(track.title)
+        queries = [f"{track.artist} {t}" for t in variants] + [
+            f"{normalize(track.artist)} {base_title(t)}" for t in variants
         ]
         seen: dict[int, tuple[BandcampTrack, float]] = {}
         for query in dict.fromkeys(queries):  # de-duplicate, keep order
