@@ -34,12 +34,15 @@
           build-system = [ python.pkgs.hatchling ];
           dependencies = runtimeDeps python.pkgs;
           nativeCheckInputs = [ python.pkgs.pytestCheckHook ];
-          makeWrapperArgs =
-            lib.mapAttrsToList (name: value: "--set-default ${name} ${value}") browserEnv;
+          makeWrapperArgs = lib.concatLists
+            (lib.mapAttrsToList (name: value: [ "--set-default" name value ]) browserEnv);
         };
       in
       {
         packages.default = app;
+
+        # `nix flake check` builds the package, which runs the pytest suite.
+        checks.default = app;
 
         apps.default = {
           type = "app";
